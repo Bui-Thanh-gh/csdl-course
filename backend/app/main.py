@@ -9,7 +9,6 @@ from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 from .database import engine
-from .demo_guard import demo_read_only_guard
 from .schemas import EnrollmentCreate
 from .section_filters import filter_sections
 
@@ -20,7 +19,6 @@ app = FastAPI(
     version="0.4.0",
     description="API thuc hanh Buoi 4 - transaction, locking va hieu nang",
 )
-app.middleware("http")(demo_read_only_guard)
 # Buoi 5: chi cho phep frontend local goi API qua trinh duyet.
 app.add_middleware(
     CORSMiddleware,

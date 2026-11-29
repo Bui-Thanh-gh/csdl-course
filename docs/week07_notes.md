@@ -2,7 +2,7 @@
 
 ## Spec / Implementation
 - **Branch / Base commit**: `week07-release-candidate` (tạo từ commit Buổi 6 `6f39f11 ci: add Flake8 lint step to backend workflow for static code check`)
-- **PR / Reviewer**: Chuẩn bị tạo PR từ `week07-release-candidate` vào `main` (chưa commit/push từ xa để reviewer kiểm tra diff trước).
+- **PR / Reviewer**: Nhánh `week07-release-candidate` đã được push lên remote để mở Pull Request vào `main`.
 - **Feature, AC1..AC6**:
   - **AC1 (Không tham số)**: PASS — `GET /sections` (trực tiếp `uvicorn` `127.0.0.1:8001` và qua Nginx `127.0.0.1:8080/api/sections`) trả HTTP `200`, 5 lớp theo thứ tự `ORDER BY class_id`: `['DM-01', 'PY-01', 'RACE-01', 'WEB-01', 'WEB-02']`.
   - **AC2 (`available_only=true`)**: PASS — trả HTTP `200`, 4 lớp `['PY-01', 'RACE-01', 'WEB-01', 'WEB-02']` (loại `DM-01` có `remaining=0`).
@@ -13,8 +13,7 @@
 - **Diff quan trọng và cách tự kiểm chứng**:
   - `backend/app/section_filters.py`: hàm thuần Python `filter_sections(rows, *, course_code=None, available_only=False)`.
   - `backend/tests/test_section_filters.py`: 6 unit test độc lập database/HTTP.
-  - `backend/app/demo_guard.py`: middleware tùy chọn `demo_read_only_guard` trả `403` cho các method ghi khi `DEMO_READ_ONLY=1` (mặc định `0`).
-  - `backend/app/main.py`: gắn `demo_read_only_guard` sau `app = FastAPI(...)` và áp dụng `filter_sections` ở phần `return` của `GET /sections` (bảo toàn SQL parameterized `WHERE`, `q`, `skip`, `limit` từ Buổi 5).
+  - `backend/app/main.py`: áp dụng `filter_sections` ở phần `return` của `GET /sections` (bảo toàn SQL parameterized `WHERE`, `q`, `skip`, `limit` từ Buổi 5).
   - `frontend/src/App.jsx`: nối checkbox `onlyAvailable` sang query parameter `available_only=true` của `/sections`.
   - `scripts/smoke_release.py`: smoke test read-only qua Nginx `127.0.0.1:8080`.
   - `docs/feature_spec_week07.md`: đặc tả contract, AC1–AC6 và ví dụ input/expected output.
@@ -25,7 +24,7 @@
 - `.\.venv\Scripts\python.exe -m compileall -q backend`: Thành công (exit code 0).
 - `npm test` (trong `frontend/`): **8 passed, 0 failed** (`tests/api.test.mjs`).
 - `npm run build` (trong `frontend/`): Thành công (`dist/` built in 894ms).
-- **Kiểm thử trực tiếp qua Uvicorn (`127.0.0.1:8001` với `DEMO_READ_ONLY=0` và `127.0.0.1:8002` với `DEMO_READ_ONLY=1`)**:
+- **Kiểm thử trực tiếp qua Uvicorn (`127.0.0.1:8001`)**:
   - `GET /health`: `200 {'status': 'ok', 'database': 'connected'}`
   - `GET /openapi.json` (`/sections`): tham số `['available_only', 'q', 'course_code', 'skip', 'limit']`
   - `GET /sections` + biến thể filter (`available_only=true`, `course_code=INT2204`, `%20int2204%20`, kết hợp, `INT9999`): tất cả `200` đúng contract.
@@ -34,7 +33,6 @@
   - `DELETE /enrollments/22000004/PY-01`: `204 ''`; SQL xác nhận `v_section_summary` (`enrolled: 1, remaining: 1`), `enrollments` rỗng, `enrollment_events` (`CANCELLED`).
   - Concurrency (`RACE-01` capacity=1 với `22000002` và `22000004`): `22000004` → `201 Created`, `22000002` → `409 Conflict {'detail': 'Lop hoc phan da het cho'}` (đã hủy dọn sạch `RACE-01` sau kiểm thử).
   - Rollback (`POST /demo/rollback-test?fail_event_type=true`): `409 Conflict`, số lớp của `22000003` trước/sau giữ nguyên (`2`).
-  - `DEMO_READ_ONLY=1` (`127.0.0.1:8002`): `GET /sections?available_only=true` → `200`, `POST /enrollments` → `403 Forbidden`, `DELETE` → `403 Forbidden`.
 - **Docker Compose & Smoke (`scripts/smoke_release.py`)**:
   - `docker compose up --build -d`: `csdl-course-backend-1` (`healthy`, `8000->8000`) và `csdl-course-frontend-1` (`Up`, `8080->80`).
   - `PASS GET /api/health (HTTP 200 + JSON object)`
@@ -49,7 +47,7 @@
   - Không thay toàn bộ `backend/app/main.py`; không đổi `/sections` thành `/api/sections` ở FastAPI; không đụng `POST/DELETE` hay `FOR UPDATE`; không đưa `.env` hoặc mật khẩu vào prompt/git.
 - **Security Gate (Demo)**:
   - Chưa có authentication/authorization thực sự; ô nhập mã sinh viên chỉ chọn bộ dữ liệu demo.
-  - Đã bổ sung và kiểm chứng `backend/app/demo_guard.py` (`DEMO_READ_ONLY=1` trả `403` cho `POST`/`DELETE`, mặc định `0` cho môi trường học local).
+  - Nhóm chỉ triển khai mức cơ sở (chạy local qua Docker Compose), không triển khai public Internet và không giữ phần mở rộng `demo_guard.py`. Nếu public demo sau này, bắt buộc dùng DB demo giả riêng và thêm kiểm soát chặn ghi (như `DEMO_READ_ONLY`) tại Backend.
 
 ## Bài tập tự luyện (Mục XV.2)
 - **Bài 1 (Bắt buộc)**: Bộ lọc `course_code` đã được hỗ trợ ở API và kiểm thử bằng `test_section_filters.py` (`INT2204`, `" int2204 "`, `INT9999` → `[]`, kết hợp `available_only=True`) và qua HTTP `uvicorn`/`Nginx`.
@@ -73,6 +71,6 @@
   2. Kiểm thử tự động trình duyệt via `chrome_devtools` MCP chưa thực hiện được do Chrome chưa bật remote debugging (`DevToolsActivePort` ENOENT); người dùng có thể tự mở `http://127.0.0.1:8080` và xem tab Network.
   3. GitHub Actions CI chạy unit/OpenAPI contract test, `flake8`, `npm test`, `npm run build` và `docker compose build`; không kết nối DB host trên runner.
 - **Mẫu Release Notes (`v0.7.0-rc1`)**:
-  - **New**: Optional `available_only` & `course_code` filtering on `GET /sections` via `filter_sections`; React checkbox queries API; optional `DEMO_READ_ONLY` guard (`demo_guard.py`); read-only smoke script (`scripts/smoke_release.py`).
-  - **Verified**: `pytest` 8 passed, `flake8` 0 errors, `npm test` 8 passed, Vite build OK, `uvicorn` HTTP/SQL/201/204/404/409/403 PASS, Docker Compose + `smoke_release.py` PASS.
+  - **New**: Optional `available_only` & `course_code` filtering on `GET /sections` via `filter_sections`; React checkbox queries API; read-only smoke script (`scripts/smoke_release.py`).
+  - **Verified**: `pytest` 8 passed, `flake8` 0 errors, `npm test` 8 passed, Vite build OK, `uvicorn` HTTP/SQL/201/204/404/409 PASS, Docker Compose + `smoke_release.py` PASS.
   - **Limitations**: Host PostgreSQL local-only; no authentication/authorization; host port 8000 collision note.
